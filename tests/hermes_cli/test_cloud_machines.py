@@ -319,6 +319,42 @@ def test_a_cloud_machine_lists_no_machines_and_its_machines_page_answers_locally
     assert server.seen == []
 
 
+def test_a_cloud_machine_lists_its_signed_in_users_agents_with_their_own_sign_in(gateway, portal, monkeypatch):
+    """The Webapp's Hermes Cloud mode on a Cloud machine: the person signed in to the Webapp sees their
+    agents, read with their own Portal sign-in (never the machine's login), with no machine pass."""
+    from types import SimpleNamespace
+
+    (http, _home), (server, _url) = gateway, portal
+    user = _jwt({"sub": "user-1", "email": "me@example.test", "org_id": "o1"})
+    server.listings[user] = (200, {"org": TEAM_A, "agents": [
+        _machine("m1", "https://one.example.test"),
+        _machine("m2", "https://two.example.test", isSleeping=True)]})
+    signed_in = {"token": user}
+
+    @http.app.middleware("http")
+    async def dashboard_session(request, call_next):
+        if signed_in["token"]:
+            request.state.session = SimpleNamespace(access_token=signed_in["token"])
+        return await call_next(request)
+
+    res = http.get("/api/cloud/instances")
+    assert res.status_code == 404 and res.json()["detail"]["code"] == "not_a_cloud_machine"
+
+    monkeypatch.setenv("HERMES_HOSTING", "nous_cloud")
+    monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", "agent:m1")
+    body = http.get("/api/cloud/instances").json()
+    assert [(i["id"], i["url"], i["self"], i["isSleeping"]) for i in body["instances"]] == [
+        ("m1", "https://one.example.test", True, False), ("m2", "https://two.example.test", False, True)]
+    assert body["org"]["id"] == "o1"
+    calls = [s for s in server.seen if s["path"].startswith("/api/")]
+    assert [(c["path"], c["auth"]) for c in calls] == [("/api/agents", f"Bearer {user}")]
+
+    signed_in["token"] = None
+    res = http.get("/api/cloud/instances")
+    assert res.status_code == 409 and res.json()["detail"]["code"] == "portal_signin_required"
+    assert len([s for s in server.seen if s["path"].startswith("/api/")]) == 1
+
+
 def test_install_login_asks_for_the_cloud_scope_except_on_a_cloud_machine(gateway, portal, monkeypatch):
     from hermes_cli.auth import resolve_nous_access_token
     from hermes_cli.auth_nous import nous_install_scope

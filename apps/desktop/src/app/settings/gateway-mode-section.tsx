@@ -91,13 +91,11 @@ function ModeCard({ active, description, disabled, hint, icon: Icon, mode, onSel
 interface GatewayModeSectionProps {
   mode: GatewayMode
   disabled: boolean
-  /** Modes this host cannot offer, left out of the cards (Hermes Cloud on a Hermes Cloud machine). */
-  hidden?: readonly GatewayMode[]
   onSelect: (mode: GatewayMode) => void
 }
 
 /** The four connection-mode cards: classic's caption + grid, or the redesign's titled card row. */
-export function GatewayModeSection({ mode, disabled, hidden = [], onSelect }: GatewayModeSectionProps) {
+export function GatewayModeSection({ mode, disabled, onSelect }: GatewayModeSectionProps) {
   const { t } = useI18n()
   const g = t.settings.gateway
   const pages = useSettingsPagesCopy()
@@ -124,7 +122,7 @@ export function GatewayModeSection({ mode, disabled, hidden = [], onSelect }: Ga
   if (redesign) {
     return (
       <SettingsGroup id={settingElementId(SETTING_IDS.gateway.connectionMode)} title={pages.gateway.connectionMode}>
-        <div className="gateway-mode-cards">{REDESIGN_MODE_ORDER.filter(id => !hidden.includes(id)).map(render)}</div>
+        <div className="gateway-mode-cards">{REDESIGN_MODE_ORDER.map(render)}</div>
       </SettingsGroup>
     )
   }
@@ -135,7 +133,7 @@ export function GatewayModeSection({ mode, disabled, hidden = [], onSelect }: Ga
         {g.modeTitle}
       </div>
       <div className="grid auto-rows-fr grid-cols-1 gap-2 sm:grid-cols-2 min-[72rem]:grid-cols-4">
-        {CLASSIC_MODE_ORDER.filter(id => !hidden.includes(id)).map(render)}
+        {CLASSIC_MODE_ORDER.map(render)}
       </div>
     </div>
   )

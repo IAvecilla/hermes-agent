@@ -40,6 +40,22 @@ async def cloud_machines(request: Request):
     return await _cloud(lambda: machines.snapshot(own_identity(state)))
 
 
+@router.get("/api/cloud/instances")
+async def cloud_instances(request: Request):
+    """On a Hermes Cloud machine, the signed-in user's agents for the Webapp's Hermes Cloud mode,
+    read with their own Portal sign-in (:mod:`hermes_cli.cloud_agents.instances`). Elsewhere 404:
+    Desktop and a local install list machines with their own login (``/api/cloud/machines``)."""
+    from hermes_cli.cloud_agents import instances
+    from hermes_cli.hosting import on_hermes_cloud_machine, own_cloud_machine_id
+
+    if not on_hermes_cloud_machine():
+        raise HTTPException(status_code=404, detail={
+            "code": "not_a_cloud_machine", "message": "Only a Hermes Cloud machine lists this way."})
+    user_token = str(getattr(getattr(request.state, "session", None), "access_token", "") or "")
+    return await _cloud(lambda: instances.list_for_user(user_token, own_cloud_machine_id()),
+                        headers=_NO_STORE)
+
+
 @router.post("/api/cloud/machines/refresh")
 async def refresh_cloud_machines(request: Request, body: Optional[CloudMachinesRefresh] = None):
     state = request.app.state

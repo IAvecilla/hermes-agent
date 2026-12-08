@@ -10,6 +10,7 @@ import { notifyError } from '@/store/notifications'
 import { usePortalShell } from '@/store/shell-variant'
 import { clearAllSidebarSnapshots } from '@/store/sidebar-snapshot'
 
+import { CloudInstancesPanel } from './cloud-instances-panel'
 import { cloudMachinesBridge, useOnHermesCloudMachine } from './cloud-machines-state'
 import { CloudModePanel } from './cloud-mode-panel'
 import { ConnectionsRegistrySection } from './connections-registry'
@@ -49,10 +50,9 @@ export function WebappGatewaySettings({ embedded }: { embedded: boolean }) {
   const activeConnectionId = useStore($activeConnectionId)
   const [mode, setMode] = useState<GatewayMode>(() => servedMode(registry, activeConnectionId))
   const [connectingId, setConnectingId] = useState<null | string>(null)
-  // A Hermes Cloud machine cannot open its owner's other machines: no Hermes Cloud mode there.
+  // A Hermes Cloud machine lists the signed-in user's agents with their own sign-in and opens
+  // them in the browser (CloudInstancesPanel); Desktop's relayed machines need a local login.
   const onCloudMachine = useOnHermesCloudMachine(cloudMachinesBridge())
-  const hiddenModes: readonly GatewayMode[] = onCloudMachine ? ['cloud'] : []
-  const shownMode = hiddenModes.includes(mode) ? 'local' : mode
 
   useEffect(() => {
     let cancelled = false
@@ -141,14 +141,17 @@ export function WebappGatewaySettings({ embedded }: { embedded: boolean }) {
   // Local is the machine serving this page (shown once, here); Remote and SSH add a saved
   // connection in place, which this machine dials for the page.
   const modePanels: Record<GatewayMode, () => ReactNode> = {
-    cloud: () => (
-      <CloudModePanel
-        activeConnectionId={activeConnectionId}
-        connectingId={connectingId}
-        connections={registry?.connections ?? []}
-        onUse={id => void switchToMachine(id)}
-      />
-    ),
+    cloud: () =>
+      onCloudMachine ? (
+        <CloudInstancesPanel />
+      ) : (
+        <CloudModePanel
+          activeConnectionId={activeConnectionId}
+          connectingId={connectingId}
+          connections={registry?.connections ?? []}
+          onUse={id => void switchToMachine(id)}
+        />
+      ),
     local: () => (hostRow ? <SettingsCard>{hostRow}</SettingsCard> : null),
     remote: () => <ConnectionsRegistrySection compose="remote" key="remote" />,
     ssh: () => <ConnectionsRegistrySection compose="ssh" key="ssh" />
@@ -156,8 +159,8 @@ export function WebappGatewaySettings({ embedded }: { embedded: boolean }) {
 
   const modeSection = (
     <>
-      <GatewayModeSection disabled={false} hidden={hiddenModes} mode={shownMode} onSelect={setMode} />
-      {modePanels[shownMode]()}
+      <GatewayModeSection disabled={false} mode={mode} onSelect={setMode} />
+      {modePanels[mode]()}
     </>
   )
 
